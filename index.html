@@ -14,7 +14,9 @@
     <header id="hud" hidden>
       <div><span id="clock">0:00</span><small id="best"></small></div>
       <p id="hint" aria-live="polite"></p>
-      <div class="right"><span id="flight"></span><button id="pause" type="button" aria-label="Pause">
+      <div class="right"><span id="flight"></span><button id="map" type="button" aria-label="Show the whole room" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </button><button id="pause" type="button" aria-label="Pause">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" /></svg>
       </button></div>
     </header>
@@ -27,8 +29,8 @@
       <div class="acts">
         <button type="button" data-btn="swap">Swap</button>
         <button type="button" data-btn="32">Plug</button>
-        <button type="button" data-btn="16">Reel</button>
-        <button type="button" data-btn="8">Grab</button>
+        <button type="button" data-btn="16" data-toggle aria-pressed="false">Reel</button>
+        <button type="button" data-btn="8" data-toggle aria-pressed="false">Grab</button>
         <button type="button" data-btn="4" class="jump">Jump</button>
       </div>
     </div>
@@ -56,7 +58,8 @@
             </tbody>
           </table>
         </div>
-        <p class="note">Hold Grab and Reel. If you swap while holding them, that robot keeps holding until you come back. Other players join by pressing any of their buttons.</p>
+        <p class="note on-touch">Tap Grab or Reel to switch it on, and again to switch it off. A robot you swap away from keeps going.</p>
+        <p class="note on-keys">Hold Grab and Reel. If you swap while holding them, that robot keeps holding until you come back. Other players join by pressing any of their buttons.</p>
         <p class="note"><button id="check" class="link" type="button">Check online sync on this device</button> <output id="check-out"></output></p>
       </div>
     </main>

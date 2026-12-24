@@ -68,3 +68,24 @@ test('a second device joins as the next robot, and nobody can take a taken one',
   c.press('pad0', Jump);
   expect(c.players).toHaveLength(2);
 });
+
+test('touch: Grab stays on through a swap without a finger on it, and jumping lets go', () => {
+  c.toggle('keys1', Grab);
+  expect(c.sample()).toEqual([Grab, 0]);
+  c.press('keys1', 'swap');
+  c.sample();
+  expect(c.sample()).toEqual([Grab, 0]);
+  c.press('keys1', 'swap');
+  c.sample();
+  c.press('keys1', Jump);
+  expect(c.sample()).toEqual([Jump, 0]);
+});
+
+test('touch: a second tap switches it off, and a shorted robot forgets it', () => {
+  c.toggle('keys1', Reel);
+  c.toggle('keys1', Reel);
+  expect(c.sample()).toEqual([0, 0]);
+  c.toggle('keys1', Reel);
+  c.drop(0);
+  expect(c.sample()).toEqual([0, 0]);
+});

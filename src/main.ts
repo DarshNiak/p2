@@ -28,6 +28,8 @@ let count = Math.min(MAX_ROBOTS, Math.max(MIN_ROBOTS, store.get('count') ?? 2));
 let sim: Sim;
 let demo: ((t: number) => number[]) | null = null;
 let slow = 0;
+/** Playing with the on-screen buttons. */
+let touch = false;
 let wonFor = 0;
 
 const view = new View();
@@ -48,10 +50,11 @@ function setMode(next: Mode) {
   show('paused', next === 'pause');
   show('won', next === 'won');
   show('hud', next !== 'menu');
-  show('touch', next === 'play' && matchMedia('(pointer: coarse)').matches);
-  document.body.classList.toggle('playing', next !== 'menu');
+  touch = next !== 'menu' && matchMedia('(pointer: coarse)').matches;
+  show('touch', touch);
+  document.body.classList.toggle('touch', touch);
   controls.enabled = next === 'play';
-  view.app.resize();
+  if (touch && next === 'play') controls.ensure('keys1');
 }
 
 function toMenu() {
@@ -65,6 +68,7 @@ function play() {
   unlockAudio();
   demo = null;
   load(count);
+  $('map').setAttribute('aria-pressed', 'false');
   const best = store.get(`best.${count}`);
   $('best').textContent = best ? `Best ${clock(best)}` : '';
   setMode('play');
@@ -76,18 +80,19 @@ function play() {
 function hint(): string {
   const s = sim.s;
   if (s.wonAt >= 0) return '';
+  const reel = touch ? 'switch on Grab and Reel' : 'hold Grab and Reel';
   if (s.opened) {
     const up = s.robots.filter((_, i) => sim.robotPos(i).y > testYard.exit.y && sim.robotPos(i).x > 26).length;
     if (up === 0) return 'Stand on a teammate to reach the ledge.';
-    return up < sim.count ? 'Grab the ledge and hold Reel to hoist the rest up.' : 'Everyone into the exit.';
+    return up < sim.count ? `On the ledge, ${reel} to hoist the rest up.` : 'Everyone into the exit.';
   }
-  const over = s.robots.filter((r) => r.crossed).length;
   if (s.checkpoint) return 'Touch the yellow power source at one end of the cable and the socket at the other.';
-  if (over > 0) return 'Hold Grab and Reel on the far side to haul the others over. Jump to hop up the last bit.';
-  if (s.robots.some((r, i) => r.grip !== null && sim.robotPos(i).y > 6.5)) {
-    return controls.players.length > 1 ? 'Keep holding! Now someone swing across underneath.' : 'Keep holding and Swap. Then swing the other robot across underneath.';
-  }
-  return 'Jump off the edge and hold Grab to catch the metal beam.';
+  if (s.robots.some((r) => r.crossed)) return `On the far side, ${reel} to haul the others over. Jump to hop up the last bit.`;
+  const holder = s.robots.findIndex((r, i) => r.grip !== null && sim.robotPos(i).y > 6.5);
+  if (holder < 0) return `Jump off the edge and ${touch ? 'tap' : 'hold'} Grab to catch the metal beam.`;
+  if (controls.players.length > 1) return 'Keep holding! Now someone swing across underneath.';
+  if (controls.players[0]?.robot !== holder) return 'Run off the edge and steer left and right to swing across.';
+  return touch ? "It's holding on. Tap Swap and swing the other robot across." : 'Keep holding and Swap. Then swing the other robot across.';
 }
 
 // ---------------------------------------------------------------- loop
@@ -115,6 +120,7 @@ function step() {
   sim.step(demo ? demo(sim.s.tick) : controls.sample());
   view.stepped();
   if (!demo) sounds();
+  for (const e of sim.events) if (e.type === 'short' || e.type === 'reboot') controls.drop(e.robot);
   if (mode === 'play' && sim.s.wonAt >= 0 && ++wonFor > 70) finish();
 }
 
@@ -145,15 +151,30 @@ function frame(now: number) {
     while (acc >= STEP) { acc -= STEP; step(); }
   }
   const markers = demo ? [] : controls.players.map((p, i) => ({ robot: p.robot, label: String(i + 1) }));
-  view.draw(mode === 'pause' ? 0 : dt, acc / STEP, markers, demo ? [] : controls.latch);
+  // Before anyone joins, look at the first robot.
+  const focus = mode === 'menu' ? null : controls.players.length ? controls.players.map((p) => p.robot) : [0];
+  view.draw(mode === 'pause' ? 0 : dt, acc / STEP, markers, demo ? [] : controls.latch, focus);
+  if (touch) drawToggles();
   if (now - hudAt > 100 && mode !== 'menu') {
     hudAt = now;
     $('clock').textContent = clock(sim.s.wonAt >= 0 ? sim.s.wonAt : sim.s.tick);
     $('flight').textContent = `Longest flight ${sim.s.longest.toFixed(1)} m`;
+    if ($('map').hidden === view.zooms) show('map', view.zooms);
     const h = hint();
     if ($('hint').textContent !== h) $('hint').textContent = h;
   }
 }
+
+/** Light up Grab and Reel while they're on for the robot being driven. */
+function drawToggles() {
+  const p = controls.players.find((q) => q.device === 'keys1');
+  const bits = p ? controls.latch[p.robot]! : 0;
+  for (const b of toggles) {
+    const on = String((bits & Number(b.dataset.btn)) !== 0);
+    if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on);
+  }
+}
+const toggles = document.querySelectorAll<HTMLElement>('#touch [data-toggle]');
 
 // ---------------------------------------------------------------- menus
 
@@ -191,6 +212,10 @@ function bindMenus() {
   $('more').onclick = toMenu;
   $('quit').onclick = toMenu;
   $('pause').onclick = pause;
+  $('map').onclick = () => {
+    view.overview = !view.overview;
+    $('map').setAttribute('aria-pressed', String(view.overview));
+  };
   const resume = () => { setMode('play'); (document.activeElement as HTMLElement | null)?.blur(); };
   $('resume').onclick = resume;
   $('mute').onclick = () => {
@@ -231,6 +256,7 @@ function bindTouch() {
     const b = on.get(id);
     if (!b) return;
     on.delete(id);
+    if ('toggle' in b.dataset) return;
     b.classList.remove('on');
     if (b.dataset.btn !== 'swap') controls.release('keys1', Number(b.dataset.btn));
   };
@@ -240,6 +266,7 @@ function bindTouch() {
     lift(e.pointerId);
     if (!b) return;
     on.set(e.pointerId, b);
+    if ('toggle' in b.dataset) { controls.toggle('keys1', Number(b.dataset.btn)); return; }
     b.classList.add('on');
     controls.press('keys1', b.dataset.btn === 'swap' ? 'swap' : Number(b.dataset.btn));
   };

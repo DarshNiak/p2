@@ -7,6 +7,10 @@ import type { Sim } from '../sim/sim';
 /** Pixels per metre before the whole room is scaled to fit the window. */
 const U = 40;
 const TAU = Math.PI * 2;
+/** Below this many screen pixels per metre the whole room is too small to play, so the camera zooms in. */
+const SMALL = 22;
+/** Zoomed-in scale, and the least width of room it must still show. */
+const CLOSE = 28, MIN_WIDTH = 13;
 
 export const ROBOTS = [
   { name: 'Ember', color: 0xff6b4a },
@@ -135,6 +139,14 @@ export class View {
   private shake = 0;
   private time = 0;
   private charge = 0;
+  /** Camera centre in room pixels, and screen pixels per room pixel. */
+  private cam = { x: 0, y: 0, scale: 0 };
+  /** Counts down while a new room is shown whole before zooming in. */
+  private intro = 0;
+  /** True on screens where the camera follows the players. */
+  zooms = false;
+  /** Show the whole room even on a small screen. */
+  overview = false;
   readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   async init(host: HTMLElement) {
@@ -143,6 +155,7 @@ export class View {
       resolution: Math.min(2, devicePixelRatio || 1), autoDensity: true, autoStart: false,
     });
     host.appendChild(this.app.canvas);
+    new ResizeObserver(() => { this.app.resize(); this.cam.scale = 0; }).observe(host);
     this.app.stage.addChild(this.world);
     this.world.addChild(this.scene);
   }
@@ -177,6 +190,9 @@ export class View {
       this.scene.addChild(t);
     }
     this.prev = this.cur = this.pose();
+    this.overview = false;
+    this.intro = this.calm ? 0 : 1.3;
+    this.cam.scale = 0;
   }
 
   // ------------------------------------------------------------ static art
@@ -330,7 +346,8 @@ export class View {
 
   // ------------------------------------------------------------ per frame
 
-  draw(dt: number, alpha: number, markers: Marker[], latch: number[]) {
+  /** `focus` lists the robots the camera must keep in view, or is null behind the menu. */
+  draw(dt: number, alpha: number, markers: Marker[], latch: number[], focus: number[] | null) {
     const { sim } = this;
     this.time += dt;
     const t = this.time;
@@ -352,18 +369,59 @@ export class View {
     this.drawCables(this.cur.beads.map((b, k) => b.map((p, i) => at(this.prev.beads[k]![i]!, p))), t);
     this.drawTerminals(t);
     this.drawCoolant(t);
+    this.aim(dt, robots, focus);
     this.drawMarkers(robots, markers, latch, t);
     this.drawSparks(dt);
 
-    // Fit the room to the window
-    const { width, height } = this.app.screen;
-    const w = this.room.width * U, h = this.room.height * U;
-    const scale = Math.min(width / w, height / h);
     this.shake = Math.max(0, this.shake - dt * 28);
     const amp = this.calm ? 0 : this.shake;
-    this.world.scale.set(scale);
-    this.world.position.set((width - w * scale) / 2 + (Math.random() - 0.5) * amp, (height - h * scale) / 2 + (Math.random() - 0.5) * amp);
+    const { width, height } = this.app.screen;
+    this.world.scale.set(this.cam.scale);
+    this.world.position.set(width / 2 - this.cam.x * this.cam.scale + (Math.random() - 0.5) * amp,
+      height / 2 - this.cam.y * this.cam.scale + (Math.random() - 0.5) * amp);
     this.app.render();
+  }
+
+  /** Whole room when it fits at a playable size. Otherwise follow the players and whoever they're cabled to. */
+  private aim(dt: number, robots: Point[], focus: number[] | null) {
+    const { width, height } = this.app.screen;
+    const W = this.room.width * U, H = this.room.height * U;
+    const whole = Math.min(width / W, height / H);
+    this.zooms = whole * U < SMALL && focus !== null;
+    this.intro = Math.max(0, this.intro - dt);
+    let scale = whole, x = W / 2, y = H / 2;
+    if (whole * U < SMALL && focus === null) {
+      scale = Math.max(width / W, height / H);
+      x = 12 * U;
+    } else if (this.zooms && !this.overview && this.intro === 0) {
+      const close = Math.max(whole, Math.min(CLOSE, width / MIN_WIDTH) / U);
+      const pad = 3 * U;
+      const box = (ids: number[]) => {
+        const xs = ids.map((i) => robots[i]!.x), ys = ids.map((i) => robots[i]!.y);
+        const l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys);
+        return { x: (l + r) / 2, y: (t + b) / 2, w: r - l + pad, h: b - t + pad };
+      };
+      let shown = [...focus!];
+      for (const c of this.sim.s.cables) {
+        const [a, b] = c.ends;
+        for (const [me, mate] of [[a, b], [b, a]] as const) {
+          if (me < 0 || mate < 0 || !focus!.includes(me) || shown.includes(mate)) continue;
+          const wider = box([...shown, mate]);
+          if (wider.w * close <= width && wider.h * close <= height) shown = [...shown, mate];
+        }
+      }
+      const b = box(shown);
+      scale = Math.max(whole, Math.min(close, width / b.w, height / b.h));
+      x = b.x;
+      y = b.y;
+    }
+    const cam = this.cam;
+    const k = cam.scale === 0 ? 1 : 1 - Math.exp(-dt * 5);
+    cam.scale = lerp(cam.scale, scale, k);
+    // Never show past the edge of the room, unless the screen is bigger than the room.
+    const hold = (v: number, half: number, size: number) => (half * 2 >= size ? size / 2 : Math.max(half, Math.min(size - half, v)));
+    cam.x = hold(lerp(cam.x, x, k), width / 2 / cam.scale, W);
+    cam.y = hold(lerp(cam.y, y, k), height / 2 / cam.scale, H);
   }
 
   private drawCables(paths: Point[][], t: number) {
@@ -464,14 +522,17 @@ export class View {
       }
       g.circle(q.x, q.y, 5).fill(C.live);
     });
+    // Labels keep a readable size on screen however far out the camera is.
+    const z = Math.max(1, Math.min(2, 0.85 / this.cam.scale));
     markers.forEach((m, k) => {
       const p = robots[m.robot]!;
-      const y = p.y - 44 + Math.sin(t * 5) * 2;
+      const y = p.y - 32 - 12 * z + Math.sin(t * 5) * 2;
       const color = ROBOTS[m.robot]!.color;
-      g.poly([p.x - 7, y + 9, p.x + 7, y + 9, p.x, y + 17]).fill(0xffffff);
-      g.circle(p.x, y, 12).fill(0xffffff).circle(p.x, y, 12).stroke({ width: 2.5, color });
+      g.poly([p.x - 7 * z, y + 9 * z, p.x + 7 * z, y + 9 * z, p.x, y + 17 * z]).fill(0xffffff);
+      g.circle(p.x, y, 12 * z).fill(0xffffff).circle(p.x, y, 12 * z).stroke({ width: 2.5 * z, color });
       const l = this.labels[k]!;
       l.text = m.label;
+      l.scale.set(z);
       l.position.set(p.x, y);
       l.visible = true;
       const plug = sim.reachablePlug(m.robot);
@@ -481,13 +542,31 @@ export class View {
         g.circle(q.x, q.y, 18 + Math.sin(t * 8) * 2).stroke({ width: 3, color: 0xffffff });
       }
     });
-    // Padlock over robots that are holding or reeling by themselves
+    // Padlock beside robots that are holding or reeling by themselves
     latch.forEach((bits, i) => {
       if (!bits || markers.some((m) => m.robot === i)) return;
-      const x = robots[i]!.x + 30, y = robots[i]!.y - 6;
-      g.moveTo(x - 5, y - 3).arc(x, y - 3, 5, Math.PI, 0).stroke({ width: 3, color: C.live });
-      g.roundRect(x - 8, y - 3, 16, 12, 3).fill(C.live);
-      g.circle(x, y + 3, 2).fill(C.ink);
+      const x = robots[i]!.x + 20 + 10 * z, y = robots[i]!.y - 6;
+      g.moveTo(x - 5 * z, y - 3 * z).arc(x, y - 3 * z, 5 * z, Math.PI, 0).stroke({ width: 3 * z, color: C.live });
+      g.roundRect(x - 8 * z, y - 3 * z, 16 * z, 12 * z, 3 * z).fill(C.live);
+      g.circle(x, y + 3 * z, 2 * z).fill(C.ink);
+    });
+    this.drawPointers(g, robots, z);
+  }
+
+  /** Arrows at the screen edge toward robots the camera can't fit. */
+  private drawPointers(g: Graphics, robots: Point[], z: number) {
+    if (!this.zooms) return;
+    const { width, height } = this.app.screen;
+    const { x: cx, y: cy, scale } = this.cam;
+    const hw = width / 2 / scale, hh = height / 2 / scale, r = 11 * z;
+    robots.forEach((p, i) => {
+      const dx = p.x - cx, dy = p.y - cy;
+      if (Math.abs(dx) < hw + 8 && Math.abs(dy) < hh + 8) return;
+      const x = cx + Math.max(-hw + r * 1.8, Math.min(hw - r * 1.8, dx));
+      const y = cy + Math.max(-hh + r * 1.8, Math.min(hh - r * 1.8, dy));
+      const d = Math.hypot(p.x - x, p.y - y) || 1, ux = (p.x - x) / d, uy = (p.y - y) / d;
+      g.poly([x + ux * r * 1.6, y + uy * r * 1.6, x - uy * r * 0.8, y + ux * r * 0.8, x + uy * r * 0.8, y - ux * r * 0.8]).fill(0xffffff);
+      g.circle(x, y, r).fill(ROBOTS[i]!.color).circle(x, y, r).stroke({ width: 2.5 * z, color: 0xffffff });
     });
   }
 

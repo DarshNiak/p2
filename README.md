@@ -27,7 +27,9 @@ npm run build   # static site in dist/
 | Plug / unplug | Q | , | Y |
 | Swap robot | Tab | / | LB |
 
-Phones and tablets get on-screen buttons. A robot you swap away from keeps holding and reeling until
+Phones and tablets get on-screen buttons, placed clear of the room. There, Grab and Reel are tap-on,
+tap-off. On small screens the camera zooms in and follows you, and the corner button shows the whole
+room. A robot you swap away from keeps holding and reeling until
 you come back, which is how one person can play both ends of the cable.
 
 ## Publish to GitHub Pages

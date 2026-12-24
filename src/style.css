@@ -13,13 +13,14 @@ button { font: inherit; color: inherit; background: none; border: 2px solid var(
 button:hover { border-color: var(--soft); }
 :focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
 
-#hud { position: fixed; inset: 0 0 auto; display: grid; grid-template-columns: 1fr minmax(0, 620px) 1fr; gap: 12px; align-items: start; padding: 10px 14px; pointer-events: none; }
+#hud { position: fixed; inset: 0 0 auto; display: grid; grid-template-columns: 1fr minmax(0, 560px) 1fr; gap: 12px; align-items: start; padding: 10px 14px; pointer-events: none; }
 #clock { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
-#best, #flight { color: var(--soft); font-size: 15px; margin-left: 10px; font-variant-numeric: tabular-nums; }
+#best, #flight { white-space: nowrap; color: var(--soft); font-size: 15px; margin-left: 10px; font-variant-numeric: tabular-nums; }
 #hint { margin: 0; justify-self: center; text-align: center; background: #0c1d20e0; border-radius: 10px; padding: 7px 16px; }
 #hint:empty { visibility: hidden; }
 #hud .right { display: flex; gap: 12px; align-items: center; justify-content: flex-end; }
-#pause { pointer-events: auto; padding: 0; width: 44px; display: grid; place-items: center; background: #0c1d20b0; }
+#pause, #map { pointer-events: auto; padding: 0; width: 44px; display: grid; place-items: center; background: #0c1d20b0; }
+#map[aria-pressed='true'] { background: var(--sun); color: var(--ink); }
 
 .sheet { position: fixed; inset: 0; display: grid; place-items: center end; overflow: auto; padding: 20px clamp(16px, 5vw, 72px); }
 .sheet:not(#menu) { place-items: center; background: #0c1d2099; }
@@ -54,27 +55,45 @@ dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 
 dt { color: var(--soft); font-size: 14px; }
 dd { margin: 0; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-#touch { position: fixed; inset: auto 0 0; display: flex; justify-content: space-between; align-items: end; padding: 0 14px calc(14px + env(safe-area-inset-bottom)); pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-#touch button { pointer-events: auto; touch-action: none; background: #0c1d2099; border-color: #ffffff55; font-weight: 700; padding: 0; height: 58px; }
-#touch button.on { background: var(--sun); color: var(--ink); }
+/*
+ * Touch screens. The room and the buttons never overlap: buttons go in a bar under the room, or in a
+ * panel on each side when the screen is wide and short.
+ */
+body.touch { --b: min(62px, 15.5vw); --gap: 8px; --bar: calc(var(--b) * 2 + var(--gap) + 28px); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+body.touch #stage { inset: 60px 0 calc(var(--bar) + env(safe-area-inset-bottom)); }
+#touch { position: fixed; inset: auto 0 0; display: flex; justify-content: space-between; align-items: end; padding: 0 12px calc(14px + env(safe-area-inset-bottom)); pointer-events: none; }
+#touch button { pointer-events: auto; touch-action: none; height: var(--b); background: var(--panel); border-color: var(--line); font-weight: 700; padding: 0; min-height: 0; }
+#touch button.on, #touch button[aria-pressed='true'] { background: var(--sun); border-color: var(--sun); color: var(--ink); }
 #touch svg { width: 30px; display: block; margin: auto; }
-.pad { display: flex; gap: 10px; }
-.pad button { width: 72px; height: 72px !important; }
-.acts { display: grid; grid-template-columns: repeat(3, 62px); gap: 10px; }
+.pad { display: flex; gap: var(--gap); }
+.pad button { width: calc(var(--b) * 1.12); height: calc(var(--b) * 1.3) !important; }
+.acts { display: grid; grid-template-columns: repeat(3, var(--b)); gap: var(--gap); }
 .acts .jump { grid-column: 2 / 4; }
 .acts [data-btn='8'] { grid-row: 2; }
+.on-touch { display: none; }
+@media (pointer: coarse) { #menu .scroll, .on-keys { display: none; } .on-touch { display: block; } }
 
 @media (max-width: 760px) {
   #hud { grid-template-columns: 1fr auto; padding: 8px 10px; }
-  #hint { grid-column: 1 / -1; grid-row: 2; font-size: 15px; }
+  #hint { grid-column: 1 / -1; grid-row: 2; font-size: 15px; line-height: 1.3; }
   #flight { display: none; }
   .card { padding: 20px 18px 16px; }
 }
-/* Phones held upright: the room sits at the top, with thumbs below it. */
-@media (max-width: 760px) and (orientation: portrait) { body.playing #stage { inset: 124px 0 auto; height: 56.25vw; } .pad button { width: 62px; } }
-@media (max-height: 480px) and (orientation: landscape) {
+@media (min-aspect-ratio: 8/5) {
+  body.touch { --b: min(60px, 17vh); --side: calc(var(--b) * 2 + var(--gap) + 20px); }
+  body.touch #stage { inset: 0 var(--side); }
+  body.touch #hud { grid-template-columns: var(--side) 1fr var(--side); gap: 0; padding: 8px 0; }
+  body.touch #hud > div:first-child { padding-left: 12px; }
+  body.touch #best { display: block; margin: 0; }
+  body.touch #hint { grid-column: 2; grid-row: 1; margin: 0 10px; font-size: 15px; line-height: 1.3; }
+  body.touch #hud .right { grid-column: 3; justify-content: center; gap: var(--gap); }
+  body.touch #flight { display: none; }
+  body.touch #touch { padding-inline: 10px; }
+  body.touch .pad button { width: var(--b); }
+  body.touch .acts { grid-template-columns: repeat(2, var(--b)); }
+  body.touch .acts .jump { grid-column: 1 / 3; grid-row: 3; }
+}
+@media (max-height: 480px) {
   .sheet { padding: 10px 16px; }
   .card { width: min(100%, 640px); padding: 14px 20px; }
-  #touch button { height: 50px; opacity: 0.8; }
 }
-@media (pointer: coarse) { #menu .scroll { display: none; } }

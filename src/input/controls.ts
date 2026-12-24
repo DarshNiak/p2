@@ -59,7 +59,7 @@ export class Controls {
   }
 
   press(device: Device, what: number | 'swap') {
-    const p = this.players.find((q) => q.device === device) ?? this.join(device);
+    const p = this.ensure(device);
     if (!p) return;
     if (what === 'swap') { p.swap = true; return; }
     p.down |= what;
@@ -71,6 +71,20 @@ export class Controls {
     if (!p) return;
     p.down &= ~bit;
     p.carry &= ~bit;
+  }
+
+  /** Tap-on, tap-off version of a hold button, for touch screens. Stays with the robot after a swap. */
+  toggle(device: Device, bit: number) {
+    const p = this.ensure(device);
+    if (p) this.latch[p.robot]! ^= bit;
+  }
+
+  /** Forget anything robot `i` was left holding, for example because it shorted out. */
+  drop(i: number) { this.latch[i] = 0; }
+
+  /** The player on this device, joining them if needed. Null when every robot is taken. */
+  ensure(device: Device): Player | null {
+    return this.players.find((q) => q.device === device) ?? this.join(device);
   }
 
   /** Take a player out. Their robot stays put and anyone can swap to it. */
