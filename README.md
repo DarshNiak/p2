@@ -34,8 +34,11 @@ you come back, which is how one person can play both ends of the cable.
 
 ## Publish to GitHub Pages
 
-1. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
-2. Merge to `main`. The workflow tests, builds and publishes it.
+`.github/workflows/deploy.yml` runs on every push to `main` and to the current development branch:
+`npm ci` → `npm test` → `npm run build` → publishes `dist/` to the **`gh-pages`** branch. That branch
+is overwritten every time, so never edit it by hand.
+
+One-time setup: **Settings → Pages → Build and deployment → Deploy from a branch → `gh-pages` / `(root)`**.
 
 ## Where things are
 
