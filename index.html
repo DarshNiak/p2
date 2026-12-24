@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+    <title>Live Wire</title>
+    <meta name="claude:search" content="A co-op physics puzzle game for 1 to 6 players on one screen. Small robots are joined by a stretchy power cable and swing, haul and slingshot each other across a night-time scrapyard. Play with keyboards, gamepads or touch buttons. Similar to rope and chain co-op platformers." />
+    <meta name="theme-color" content="#0c1d20" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c1d20'/%3E%3Cpath d='M18 3 7 18h7l-2 11 13-16h-8z' fill='%23ffd34d'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div id="stage"></div>
+
+    <header id="hud" hidden>
+      <div><span id="clock">0:00</span><small id="best"></small></div>
+      <p id="hint" aria-live="polite"></p>
+      <div class="right"><span id="flight"></span><button id="pause" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" /></svg>
+      </button></div>
+    </header>
+
+    <div id="touch" hidden>
+      <div class="pad">
+        <button type="button" data-btn="1" aria-label="Left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4 6 12l10 8z" fill="currentColor" /></svg></button>
+        <button type="button" data-btn="2" aria-label="Right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 10 8L8 20z" fill="currentColor" /></svg></button>
+      </div>
+      <div class="acts">
+        <button type="button" data-btn="swap">Swap</button>
+        <button type="button" data-btn="32">Plug</button>
+        <button type="button" data-btn="16">Reel</button>
+        <button type="button" data-btn="8">Grab</button>
+        <button type="button" data-btn="4" class="jump">Jump</button>
+      </div>
+    </div>
+
+    <main id="menu" class="sheet">
+      <div class="card">
+        <h1>Live Wire</h1>
+        <p class="lead">Robots on one stretchy power cable. Swing, haul and fling each other to the exit.</p>
+        <fieldset>
+          <legend>How many robots?</legend>
+          <div id="count" class="seg"></div>
+          <p id="count-note" class="note"></p>
+        </fieldset>
+        <button id="start" class="go" type="button" disabled>Loading…</button>
+        <div class="scroll">
+          <table>
+            <thead><tr><th></th><th>Player 1</th><th>Player 2</th><th>Gamepad</th></tr></thead>
+            <tbody>
+              <tr><th>Move</th><td><kbd>A</kbd> <kbd>D</kbd></td><td><kbd>←</kbd> <kbd>→</kbd></td><td>Stick</td></tr>
+              <tr><th>Jump</th><td><kbd>W</kbd> / <kbd>Space</kbd></td><td><kbd>↑</kbd></td><td><kbd>A</kbd></td></tr>
+              <tr><th>Grab metal</th><td><kbd>S</kbd></td><td><kbd>↓</kbd></td><td><kbd>X</kbd> / <kbd>RT</kbd></td></tr>
+              <tr><th>Reel cable in</th><td><kbd>E</kbd></td><td><kbd>.</kbd></td><td><kbd>B</kbd> / <kbd>LT</kbd></td></tr>
+              <tr><th>Plug / unplug</th><td><kbd>Q</kbd></td><td><kbd>,</kbd></td><td><kbd>Y</kbd></td></tr>
+              <tr><th>Swap robot</th><td><kbd>Tab</kbd></td><td><kbd>/</kbd></td><td><kbd>LB</kbd></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Hold Grab and Reel. If you swap while holding them, that robot keeps holding until you come back. Other players join by pressing any of their buttons.</p>
+        <p class="note"><button id="check" class="link" type="button">Check online sync on this device</button> <output id="check-out"></output></p>
+      </div>
+    </main>
+
+    <div id="paused" class="sheet" hidden>
+      <div class="card small">
+        <h2>Paused</h2>
+        <ul id="players"></ul>
+        <button id="resume" class="go" type="button">Resume</button>
+        <div class="row"><button id="restart" type="button">Restart room</button><button id="mute" type="button">Sound: on</button><button id="quit" type="button">Quit</button></div>
+      </div>
+    </div>
+
+    <div id="won" class="sheet" hidden>
+      <div class="card small">
+        <h2>Everyone's out</h2>
+        <dl><div><dt>Time</dt><dd id="won-time"></dd></div><div><dt>Best</dt><dd id="won-best"></dd></div><div><dt>Longest flight</dt><dd id="won-flight"></dd></div></dl>
+        <button id="again" class="go" type="button">Play again</button>
+        <div class="row"><button id="more" type="button">Change team size</button></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
